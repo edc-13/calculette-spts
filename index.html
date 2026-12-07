@@ -58,6 +58,7 @@ section { background: var(--papier); border: 1px solid var(--trait); border-radi
 label.champ { display: grid; gap: 3px; font-size: 0.78rem; color: var(--encre-douce); }
 label.champ input { width: 7em; }
 label.champ input.court { width: 5em; }
+label.champ.coche input { width: 1.25em; height: 1.25em; margin: 5px 0; justify-self: start; accent-color: var(--accent); }
 #code { width: 6.5em; }
 label.champ span b, .lvl b { color: var(--alerte); }
 input { font: inherit; font-variant-numeric: tabular-nums; color: var(--encre); background: var(--papier); border: 1px solid var(--trait); border-radius: 5px; padding: 5px 7px; width: 100%; }
@@ -102,6 +103,7 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
         <label class="champ"><span>Buy-in (rake compris)</span><input id="bi" type="text" inputmode="decimal" autocomplete="off" placeholder="560"></label>
         <label class="champ"><span>Rake</span><input id="rake" type="text" inputmode="decimal" autocomplete="off" placeholder="50"></label>
         <label class="champ"><span>coeff_dollar</span><input id="coeff" class="court" type="text" inputmode="decimal" autocomplete="off" placeholder="1"></label>
+        <label class="champ coche"><span>Satellite</span><input id="sat" type="checkbox"></label>
       </div>
       <div class="resultats">
       <div class="tuile">
@@ -110,9 +112,14 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
         <div id="spts-detail" class="detail"></div>
       </div>
       <div class="tuile">
-        <h2>Cœurs</h2>
+        <h2>Cœurs actuels (rating)</h2>
         <div id="coeurs" class="valeur texte">Pas assez d'information</div>
         <div id="coeurs-detail" class="detail"></div>
+      </div>
+      <div class="tuile">
+        <h2>Nouveaux cœurs (reservé2)</h2>
+        <div id="coeurs2" class="valeur texte">Pas assez d'information</div>
+        <div id="coeurs2-detail" class="detail"></div>
       </div>
       </div>
     </div>
@@ -136,7 +143,8 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
     <div class="legende">
       <div><b>*</b> Obligatoires : durée du niveau 1, niveaux 6, 10, 14 et 18, et le niveau où l'orbite SB+BB+ante atteint le stack (ou les deux niveaux consécutifs qui l'encadrent) ; ce niveau est surligné. Saisie au clavier ; Entrée passe au niveau suivant.</div>
       <div>Saisir une SB remplit la BB (double) et l'ante (= BB) ; modifier la BB remet l'ante à la BB. Une durée vide hérite du niveau précédent ; une durée saisie vaut pour les niveaux suivants jusqu'à la prochaine saisie.</div>
-      <div>spts = minutes pour que l'orbite coûte le stack ÷ (O10/O6 + O14/O10 + O18/O14). Cœurs = barème spts/buy-in + correctif rake/buy-in, arrondi au demi, de 0 à 5 ; buy-in et rake sont multipliés par coeff_dollar (1 si vide).</div>
+      <div>spts = minutes pour que l'orbite coûte le stack ÷ (O10/O6 + O14/O10 + O18/O14). Cœurs actuels = barème spts/buy-in + correctif rake/buy-in, arrondi au demi, de 0 à 5 ; buy-in et rake sont multipliés par coeff_dollar (1 si vide). Rake vide = rake inconnu, traité comme élevé ; rake 0 = bonus.</div>
+      <div>Nouveaux cœurs (formule du 7 décembre 2026) : dix seuils de spts selon le buy-in en dollars, un par demi-cœur ; pour un satellite, seuils à mi-chemin entre ceux des tournois normaux et ceux des satellites ; correctif de rake de +0,5 à −0,5.</div>
     </div>
   </section>
 </main>
@@ -165,6 +173,47 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
     [1.0017736440318934, 0], [1.0372224028028372, -0.1], [1.0605571637078097, -0.2], [1.0830497374547083, -0.3],
     [1.1196293668591748, -0.4], [1.195468291606422, -0.5], [2.8635043420110864, -0.5]
   ];
+  // Nouveaux cœurs (colonne reservé2 de /active, calculer_rating2 du pipeline) : dix seuils de ln(spts)
+  // en fonction de L = ln(buy-in en dollars), a·L² + b·L + c dans la plage de calage, prolongés en pente au-delà
+  var R2_NORMAUX = { C: [[-0.12634113, 1.73500274, -2.592552814], [-0.05422558232, 0.9383820916, -0.1268921778], [-0.07769084361, 1.248591017, -0.9855417891], [-0.08234450751, 1.333317666, -1.188359487], [-0.07893428365, 1.301814264, -1.017902152], [-0.08752084554, 1.423847117, -1.322307802], [-0.08241846532, 1.385377884, -1.191653982], [-0.09540003181, 1.54380388, -1.56233302], [-0.09884971412, 1.573688873, -1.511594539], [-0.07530838589, 1.279815413, -0.4553219476]], L0: Math.log(100), L1: Math.log(5000), bas: 0.3, haut: 0.15 };
+  var R2_SATELLITES = { C: [[0.03791006315, -0.24465167, 2.856552625], [0.03791006315, -0.24465167, 3.073632881], [0.03791006315, -0.24465167, 3.159772109], [0.03791006315, -0.24465167, 3.264806366], [0.03791006315, -0.24465167, 3.383438909], [0.03791006315, -0.24465167, 3.480658497], [0.03791006315, -0.24465167, 3.517653089], [0.03791006315, -0.24465167, 3.598203142], [0.03791006315, -0.24465167, 3.698375953], [0.03791006315, -0.24465167, 3.815418156]], L0: Math.log(40), L1: Math.log(1500), bas: 0.2, haut: 0.15 };
+  var R2_RAKE_ATTENDU = [-0.02613963252, 0.114341046, -1.619841561];
+  var R2_RAKE_X = [0.83, 0.8894692818, 0.9308082391, 0.9581366191, 0.9882592038, 1.019498023, 1.048889783, 1.071803451, 1.101339552, 1.15754883, 1.25];
+  var R2_RAKE_Y = [0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5];
+  function seuils2(M, L) {
+    var Lc = Math.min(Math.max(L, M.L0), M.L1);
+    var v = M.C.map(function (c) {
+      // une courbe ne redescend jamais quand le buy-in monte
+      var sommet = (c[0] < 0 && -c[1] / (2 * c[0]) > M.L0) ? Math.min(M.L1, -c[1] / (2 * c[0])) : M.L1;
+      var x = Math.min(Lc, sommet);
+      return c[0] * x * x + c[1] * x + c[2];
+    }).sort(function (a, b) { return a - b; });
+    for (var k = 1; k < 10; k++) v[k] = Math.max(v[k], v[k - 1] + 0.02);
+    var dec = L < M.L0 ? M.bas * (L - M.L0) : (L > M.L1 ? M.haut * (L - M.L1) : 0);
+    return v.map(function (x) { return x + dec; });
+  }
+  function interp(xs, ys, x) {
+    if (x <= xs[0]) return ys[0];
+    for (var i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+    return ys[ys.length - 1];
+  }
+  // buy-in et rake en dollars ; renvoie la note, le spts médian attendu et le correctif de rake
+  function note2(buyin, fee, spts, satellite) {
+    var L = Math.log(buyin), y = Math.log(spts);
+    var v = seuils2(R2_NORMAUX, L);
+    if (satellite) { var w = seuils2(R2_SATELLITES, L); v = v.map(function (x, i) { return (x + w[i]) / 2; }); }
+    var j = 0; while (j < 10 && v[j] <= y) j++;
+    var p = j === 0 ? 1 - (v[0] - y) / (v[1] - v[0]) : (j === 10 ? 10 + (y - v[9]) / (v[9] - v[8]) : j + (y - v[j - 1]) / (v[j] - v[j - 1]));
+    p = Math.min(Math.max(p, 0), 10.999);
+    var Lr = Math.log(Math.min(Math.max(buyin, 15), 30000));
+    var attenduRake = Math.exp(R2_RAKE_ATTENDU[0] * Lr * Lr + R2_RAKE_ATTENDU[1] * Lr + R2_RAKE_ATTENDU[2]) * buyin;
+    var s2 = interp(R2_RAKE_X, R2_RAKE_Y, fee / attenduRake);
+    return { note: Math.min(Math.max(Math.floor(p + 2 * s2), 0), 10) / 2, median: Math.exp((v[4] + v[5]) / 2), min5: Math.exp(v[9]), attenduRake: attenduRake, s2: s2 };
+  }
+  function dessinCoeurs(note) {
+    var pleins = Math.floor(note), demi = note - pleins >= 0.5;
+    return '♥'.repeat(pleins) + (demi ? '½' : '') + '♡'.repeat(5 - pleins - (demi ? 1 : 0));
+  }
   // MATCH(x, table, 1) d'Excel : plus grande borne ≤ x ; null si x < première borne
   function bareme(table, x) {
     var res = null;
@@ -221,7 +270,9 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
   lignes[0].tr.querySelector('.lvl').innerHTML = '1 <b>*</b>';
 
   var code = document.getElementById('code'), ss = document.getElementById('ss'), bi = document.getElementById('bi'), rake = document.getElementById('rake'), coeff = document.getElementById('coeff');
+  var sat = document.getElementById('sat');
   [code, ss, bi, rake, coeff].forEach(function (el) { el.addEventListener('input', recalc); });
+  sat.addEventListener('change', function () { recalc(); sauver(); });
   ss.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lignes[0].sb.focus(); } });
 
   function durees() {
@@ -292,17 +343,23 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
     if (spts !== null) { sptsEl.className = 'valeur'; sptsEl.textContent = spts; sptsDet.textContent = detail; }
     else { sptsEl.className = 'valeur texte'; sptsEl.textContent = msg; sptsDet.textContent = ''; }
 
-    // Cœurs
+    // Cœurs : formule actuelle (rating) et nouvelle formule (reservé2)
     var cEl = document.getElementById('coeurs'), cDet = document.getElementById('coeurs-detail');
+    var c2El = document.getElementById('coeurs2'), c2Det = document.getElementById('coeurs2-detail');
     var taux = num(coeff), buyin = num(bi), fee = num(rake);
     if (taux === null || taux <= 0) taux = 1;
     if (buyin !== null) buyin *= taux;
-    if (fee !== null) fee *= taux;
-    if (spts === null || buyin === null || fee === null || buyin <= 0) {
-      cEl.className = 'valeur texte'; cEl.textContent = 'Pas assez d’information';
-      cDet.textContent = spts === null ? 'Il faut un spts, un buy-in et un rake.' : (buyin === null || buyin <= 0 ? 'Il manque le buy-in.' : 'Il manque le rake (0 si aucun).');
+    if (spts === null || !(spts > 0) || buyin === null || buyin <= 0) {
+      var manque = spts === null || !(spts > 0) ? 'Il faut un spts et un buy-in.' : 'Il manque le buy-in.';
+      [[cEl, cDet], [c2El, c2Det]].forEach(function (t) { t[0].className = 'valeur texte'; t[0].textContent = 'Pas assez d’information'; t[1].textContent = manque; });
       return;
     }
+    // rake vide = inconnu, traité comme élevé (moitié du buy-in), comme dans le pipeline
+    var inconnu = fee === null;
+    fee = inconnu ? buyin / 2 : fee * taux;
+    var enDollars = taux !== 1 ? 'BI ' + fmt(Math.round(buyin)) + ' $' + (inconnu ? '' : ', rake ' + fmt(Math.round(fee)) + ' $') + ' ; ' : '';
+    var sig = function (x) { return (x > 0 ? '+' : '') + fmt(Math.round(x * 100) / 100); };
+
     var attendu = -64.05 + 19.73 * Math.log(buyin);
     var ratioSpts = attendu > 0 ? spts / attendu : -1;
     var noteSpts = bareme(BAREME_SPTS, ratioSpts);
@@ -311,21 +368,24 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
     if (noteSpts === null || noteRake === null) {
       cEl.className = 'valeur texte'; cEl.textContent = 'Hors barème';
       cDet.textContent = attendu <= 0 ? 'Buy-in trop faible pour le barème (moins de 26 $).' : 'spts très inférieur à l’attendu (' + fmt(Math.round(attendu)) + ') pour ce buy-in.';
-      return;
+    } else {
+      var note = Math.max(0, Math.min(5, excelRound(2 * (noteSpts + noteRake)) / 2));
+      cEl.className = 'valeur';
+      cEl.innerHTML = '<span class="coeurs" aria-hidden="true">' + dessinCoeurs(note) + '</span> ' + fmt(note);
+      cDet.textContent = enDollars + 'spts attendu ' + fmt(Math.round(attendu)) + ' → ' + fmt(noteSpts) + ' ; ' + (inconnu ? 'rake inconnu → ' : 'rake attendu ' + fmt(Math.round(attenduRake)) + ' $ → ') + sig(noteRake);
     }
-    var note = Math.max(0, Math.min(5, excelRound(2 * (noteSpts + noteRake)) / 2));
-    var pleins = Math.floor(note), demi = note - pleins >= 0.5;
-    var dessin = '♥'.repeat(pleins) + (demi ? '½' : '') + '♡'.repeat(5 - pleins - (demi ? 1 : 0));
-    cEl.className = 'valeur';
-    cEl.innerHTML = '<span class="coeurs" aria-hidden="true">' + dessin + '</span> ' + fmt(note);
-    cDet.textContent = (taux !== 1 ? 'BI ' + fmt(Math.round(buyin)) + ' $, rake ' + fmt(Math.round(fee)) + ' $ ; ' : '') + 'spts attendu ' + fmt(Math.round(attendu)) + ' → ' + fmt(noteSpts) + ' ; rake attendu ' + fmt(Math.round(attenduRake)) + ' $ → ' + (noteRake > 0 ? '+' : '') + fmt(noteRake);
+
+    var n2 = note2(buyin, fee, spts, document.getElementById('sat').checked);
+    c2El.className = 'valeur';
+    c2El.innerHTML = '<span class="coeurs" aria-hidden="true">' + dessinCoeurs(n2.note) + '</span> ' + fmt(n2.note);
+    c2Det.textContent = enDollars + (document.getElementById('sat').checked ? 'satellite ; ' : '') + 'spts médian ' + fmt(Math.round(n2.median)) + ', 5 cœurs dès ' + fmt(Math.ceil(n2.min5)) + ' ; ' + (inconnu ? 'rake inconnu → ' : 'rake attendu ' + fmt(Math.round(n2.attenduRake)) + ' $ → ') + sig(n2.s2);
   }
 
   // Mémorisation locale des saisies (confort ; fonctionne sans)
   var CLE = 'calculette-spts-v3';
   function sauver() {
     try {
-      var etat = { code: code.value, ss: ss.value, bi: bi.value, rake: rake.value, coeff: coeff.value, niv: lignes.map(function (l) { return [l.sb.value, l.bb.value, l.ante.value, l.duree.value]; }) };
+      var etat = { code: code.value, ss: ss.value, bi: bi.value, rake: rake.value, coeff: coeff.value, sat: sat.checked, niv: lignes.map(function (l) { return [l.sb.value, l.bb.value, l.ante.value, l.duree.value]; }) };
       localStorage.setItem(CLE, JSON.stringify(etat));
     } catch (e) { /* stockage indisponible */ }
   }
@@ -333,13 +393,13 @@ tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
     try {
       var etat = JSON.parse(localStorage.getItem(CLE) || 'null');
       if (!etat) return;
-      code.value = etat.code || ''; ss.value = etat.ss || ''; bi.value = etat.bi || ''; rake.value = etat.rake || ''; coeff.value = etat.coeff || '';
+      code.value = etat.code || ''; ss.value = etat.ss || ''; bi.value = etat.bi || ''; rake.value = etat.rake || ''; coeff.value = etat.coeff || ''; sat.checked = !!etat.sat;
       (etat.niv || []).forEach(function (v, i) { if (lignes[i]) { lignes[i].sb.value = v[0]; lignes[i].bb.value = v[1]; lignes[i].ante.value = v[2]; lignes[i].duree.value = v[3]; } });
     } catch (e) { /* ignorer */ }
   }
   document.addEventListener('input', sauver);
   document.getElementById('effacer').addEventListener('click', function () {
-    [ss, bi, rake, coeff].forEach(function (el) { el.value = ''; });
+    [ss, bi, rake, coeff].forEach(function (el) { el.value = ''; }); sat.checked = false;
     lignes.forEach(function (l) { l.sb.value = ''; l.bb.value = ''; l.ante.value = ''; l.duree.value = ''; });
     try { localStorage.removeItem(CLE); } catch (e) { /* ignorer */ }
     recalc(); ss.focus();
