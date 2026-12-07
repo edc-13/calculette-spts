@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculette spts et cœurs</title>
+<style>
+:root {
+  /* palette : feutre vert sombre + ivoire, accent cuivre ; mise en page = un bandeau saisie + résultats, puis deux grilles de 15 niveaux côte à côte */
+  --fond: #f4f1ea;
+  --papier: #fffdf8;
+  --encre: #1f2a24;
+  --encre-douce: #5c6962;
+  --trait: #d8d2c4;
+  --accent: #b5652a;
+  --oblig: #e4ebdf;
+  --oblig-case: #d4dfcc;
+  --alerte: #b23a3a;
+  --alerte-doux: #f7e3e3;
+  --repere: #fff3c4;
+  --fonte: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #171c19; --papier: #1f2622; --encre: #ece7dc; --encre-douce: #a7b0aa;
+    --trait: #3a443e; --accent: #e0905a; --oblig: #26352c; --oblig-case: #324536;
+    --alerte: #ef8a8a; --alerte-doux: #452525; --repere: #4a3f12;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fond: #171c19; --papier: #1f2622; --encre: #ece7dc; --encre-douce: #a7b0aa;
+  --trait: #3a443e; --accent: #e0905a; --oblig: #26352c; --oblig-case: #324536;
+  --alerte: #ef8a8a; --alerte-doux: #452525; --repere: #4a3f12;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fond); color: var(--encre); font-family: var(--fonte); font-size: 13px; line-height: 1.3; }
+@media (max-width: 480px) { html, body { font-size: 12px; } }
+main { max-width: 1180px; margin: 0 auto; padding: 10px 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.entete { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h1 { font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; }
+h1 small { font-weight: normal; color: var(--encre-douce); font-size: 0.8rem; margin-left: 6px; }
+h2 { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--encre-douce); margin: 0 0 4px; }
+section { background: var(--papier); border: 1px solid var(--trait); border-radius: 8px; padding: 10px 12px; }
+.bandeau { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; align-items: start; }
+.champs { display: flex; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
+.resultats { display: flex; flex-wrap: wrap; gap: 10px 14px; min-width: 0; }
+label.champ { display: grid; gap: 3px; font-size: 0.78rem; color: var(--encre-douce); }
+label.champ input { width: 7em; }
+label.champ input.court { width: 5em; }
+label.champ.coche input { width: 1.25em; height: 1.25em; margin: 5px 0; justify-self: start; accent-color: var(--accent); }
+#code { width: 6.5em; }
+label.champ span b, .lvl b { color: var(--alerte); }
+input { font: inherit; font-variant-numeric: tabular-nums; color: var(--encre); background: var(--papier); border: 1px solid var(--trait); border-radius: 5px; padding: 5px 7px; width: 100%; }
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+input.manque { border-color: var(--alerte); background: var(--alerte-doux); }
+.tuile { border-left: 1px solid var(--trait); padding-left: 12px; display: grid; gap: 2px; align-content: start; min-width: 0; flex: 1 1 150px; }
+.tuile .valeur { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tuile .valeur.texte { font-size: 0.82rem; font-weight: 500; color: var(--alerte); line-height: 1.3; }
+.tuile .detail { font-size: 0.72rem; color: var(--encre-douce); }
+.coeurs { color: var(--accent); font-size: 1.3rem; letter-spacing: 1px; }
+.outils { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+button { font: inherit; font-size: 0.75rem; color: var(--encre); background: var(--papier); border: 1px solid var(--trait); border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.grilles { display: grid; grid-template-columns: max-content max-content; gap: 14px 28px; justify-content: start; }
+.tableau table { width: auto; }
+.tableau { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 1px 3px; text-align: right; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+th { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--encre-douce); font-weight: 600; }
+td.lvl { font-weight: 600; text-align: center; width: 2.4em; }
+td input { width: 4.6em; padding: 2px 3px; text-align: right; border-radius: 4px; }
+td input.duree { width: 3em; }
+td input.herite { color: var(--encre-douce); }
+td input.oblig-case { background: var(--oblig-case); }
+td.calc { color: var(--encre-douce); font-family: var(--mono); font-size: 0.72rem; min-width: 4.5em; }
+tr.oblig td { background: var(--oblig); }
+tr.repere td { background: var(--repere); }
+tr.repere td.lvl, tr.repere td.calc { color: var(--accent); font-weight: 700; }
+.legende { font-size: 0.7rem; color: var(--encre-douce); margin-top: 6px; display: grid; gap: 1px; }
+.legende b { color: var(--alerte); }
+@media (max-width: 760px) { .bandeau { grid-template-columns: minmax(0, 1fr); } .grilles { grid-template-columns: minmax(0, 1fr); gap: 0; } .grilles .tableau + .tableau thead { display: none; } .tuile { border-left: 0; padding-left: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <div class="bandeau">
+      <div class="champs">
+        <label class="champ"><span>&nbsp;</span><input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Code"></label>
+        <label class="champ"><span>Stack <b>*</b></span><input id="ss" type="text" inputmode="numeric" autocomplete="off" placeholder="30000"></label>
+        <label class="champ"><span>Buy-in (rake compris)</span><input id="bi" type="text" inputmode="decimal" autocomplete="off" placeholder="560"></label>
+        <label class="champ"><span>Rake</span><input id="rake" type="text" inputmode="decimal" autocomplete="off" placeholder="50"></label>
+        <label class="champ"><span>coeff_dollar</span><input id="coeff" class="court" type="text" inputmode="decimal" autocomplete="off" placeholder="1"></label>
+        <label class="champ coche"><span>Satellite</span><input id="sat" type="checkbox"></label>
+      </div>
+      <div class="resultats">
+      <div class="tuile">
+        <h2>spts</h2>
+        <div id="spts" class="valeur texte">Saisissez le stack, la durée du niveau 1 et les blinds.</div>
+        <div id="spts-detail" class="detail"></div>
+      </div>
+      <div class="tuile">
+        <h2>Cœurs actuels (rating)</h2>
+        <div id="coeurs" class="valeur texte">Pas assez d'information</div>
+        <div id="coeurs-detail" class="detail"></div>
+      </div>
+      <div class="tuile">
+        <h2>Nouveaux cœurs (reservé2)</h2>
+        <div id="coeurs2" class="valeur texte">Pas assez d'information</div>
+        <div id="coeurs2-detail" class="detail"></div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="outils">
+      <h1>Calculette spts et cœurs <small>MyPokerSeries</small></h1>
+      <button id="effacer" type="button">Tout effacer</button>
+    </div>
+    <div class="grilles">
+      <div class="tableau"><table>
+        <thead><tr><th>Niv.</th><th>SB</th><th>BB</th><th>Ante</th><th>Durée</th><th>Orbite</th></tr></thead>
+        <tbody id="corps1"></tbody>
+      </table></div>
+      <div class="tableau"><table>
+        <thead><tr><th>Niv.</th><th>SB</th><th>BB</th><th>Ante</th><th>Durée</th><th>Orbite</th></tr></thead>
+        <tbody id="corps2"></tbody>
+      </table></div>
+    </div>
+    <div class="legende">
+      <div><b>*</b> Obligatoires : durée du niveau 1, niveaux 6, 10, 14 et 18, et le niveau où l'orbite SB+BB+ante atteint le stack (ou les deux niveaux consécutifs qui l'encadrent) ; ce niveau est surligné. Saisie au clavier ; Entrée passe au niveau suivant.</div>
+      <div>Saisir une SB remplit la BB (double) et l'ante (= BB) ; modifier la BB remet l'ante à la BB. Une durée vide hérite du niveau précédent ; une durée saisie vaut pour les niveaux suivants jusqu'à la prochaine saisie.</div>
+      <div>spts = minutes pour que l'orbite coûte le stack ÷ (O10/O6 + O14/O10 + O18/O14). Cœurs actuels = barème spts/buy-in + correctif rake/buy-in, arrondi au demi, de 0 à 5 ; buy-in et rake sont multipliés par coeff_dollar (1 si vide). Rake vide = rake inconnu, traité comme élevé ; rake 0 = bonus.</div>
+      <div>Nouveaux cœurs (formule du 7 décembre 2026) : dix seuils de spts selon le buy-in en dollars, un par demi-cœur ; pour un satellite, seuils à mi-chemin entre ceux des tournois normaux et ceux des satellites ; correctif de rake de +0,5 à −0,5.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var N = 30, OBLIG = [6, 10, 14, 18];
+  var lignes = [];
+  var CLEF = 0x9d9a087e;
+  function fnv(t) { var h = 0x811c9dc5; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+  function actif() { return fnv(document.getElementById('code').value.trim()) === CLEF; }
+
+  // Barème spts (feuille notation de LVEvents) : ratio spts/attendu → cœurs, attendu = -64.05 + 19.73·ln(BI)
+  var BAREME_SPTS = [
+    [0.1483676342834636, 0], [0.30315810987789965, 0.25], [0.36417510233213796, 0.5], [0.5003286899808058, 0.75],
+    [0.5717760835043623, 1], [0.6516325047937308, 1.25], [0.7625571865140993, 1.5], [0.8196874282664266, 1.75],
+    [0.8861834164400145, 2], [0.9576456394659925, 2.25], [0.9846215729720768, 2.5], [1.0266430908745594, 2.75],
+    [1.0758054583748453, 3], [1.1266813333289396, 3.25], [1.1728805136415885, 3.5], [1.2142180112373682, 3.75],
+    [1.2632773248227165, 4], [1.3003993067043909, 4.25], [1.3830963884962746, 4.5], [1.55741778408793, 4.75],
+    [1.672581679111774, 5], [2.888794454709936, 5.25]
+  ];
+  // Barème rake : ratio rake/attendu → correctif, attendu = e^0.147 · BI^0.6712
+  var BAREME_RAKE = [
+    [0, 0.5], [0.858850559903036, 0.4], [0.920088003716254, 0.3], [0.9415284744568491, 0.2], [0.9747447637092375, 0.1],
+    [1.0017736440318934, 0], [1.0372224028028372, -0.1], [1.0605571637078097, -0.2], [1.0830497374547083, -0.3],
+    [1.1196293668591748, -0.4], [1.195468291606422, -0.5], [2.8635043420110864, -0.5]
+  ];
+  // Nouveaux cœurs (colonne reservé2 de /active, calculer_rating2 du pipeline) : dix seuils de ln(spts)
+  // en fonction de L = ln(buy-in en dollars), a·L² + b·L + c dans la plage de calage, prolongés en pente au-delà
+  var R2_NORMAUX = { C: [[-0.12634113, 1.73500274, -2.592552814], [-0.05422558232, 0.9383820916, -0.1268921778], [-0.07769084361, 1.248591017, -0.9855417891], [-0.08234450751, 1.333317666, -1.188359487], [-0.07893428365, 1.301814264, -1.017902152], [-0.08752084554, 1.423847117, -1.322307802], [-0.08241846532, 1.385377884, -1.191653982], [-0.09540003181, 1.54380388, -1.56233302], [-0.09884971412, 1.573688873, -1.511594539], [-0.07530838589, 1.279815413, -0.4553219476]], L0: Math.log(100), L1: Math.log(5000), bas: 0.3, haut: 0.15 };
+  var R2_SATELLITES = { C: [[0.03791006315, -0.24465167, 2.856552625], [0.03791006315, -0.24465167, 3.073632881], [0.03791006315, -0.24465167, 3.159772109], [0.03791006315, -0.24465167, 3.264806366], [0.03791006315, -0.24465167, 3.383438909], [0.03791006315, -0.24465167, 3.480658497], [0.03791006315, -0.24465167, 3.517653089], [0.03791006315, -0.24465167, 3.598203142], [0.03791006315, -0.24465167, 3.698375953], [0.03791006315, -0.24465167, 3.815418156]], L0: Math.log(40), L1: Math.log(1500), bas: 0.2, haut: 0.15 };
+  var R2_RAKE_ATTENDU = [-0.02613963252, 0.114341046, -1.619841561];
+  var R2_RAKE_X = [0.83, 0.8894692818, 0.9308082391, 0.9581366191, 0.9882592038, 1.019498023, 1.048889783, 1.071803451, 1.101339552, 1.15754883, 1.25];
+  var R2_RAKE_Y = [0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5];
+  function seuils2(M, L) {
+    var Lc = Math.min(Math.max(L, M.L0), M.L1);
+    var v = M.C.map(function (c) {
+      // une courbe ne redescend jamais quand le buy-in monte
+      var sommet = (c[0] < 0 && -c[1] / (2 * c[0]) > M.L0) ? Math.min(M.L1, -c[1] / (2 * c[0])) : M.L1;
+      var x = Math.min(Lc, sommet);
+      return c[0] * x * x + c[1] * x + c[2];
+    }).sort(function (a, b) { return a - b; });
+    for (var k = 1; k < 10; k++) v[k] = Math.max(v[k], v[k - 1] + 0.02);
+    var dec = L < M.L0 ? M.bas * (L - M.L0) : (L > M.L1 ? M.haut * (L - M.L1) : 0);
+    return v.map(function (x) { return x + dec; });
+  }
+  function interp(xs, ys, x) {
+    if (x <= xs[0]) return ys[0];
+    for (var i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+    return ys[ys.length - 1];
+  }
+  // buy-in et rake en dollars ; renvoie la note, le spts médian attendu et le correctif de rake
+  function note2(buyin, fee, spts, satellite) {
+    var L = Math.log(buyin), y = Math.log(spts);
+    var v = seuils2(R2_NORMAUX, L);
+    if (satellite) { var w = seuils2(R2_SATELLITES, L); v = v.map(function (x, i) { return (x + w[i]) / 2; }); }
+    var j = 0; while (j < 10 && v[j] <= y) j++;
+    var p = j === 0 ? 1 - (v[0] - y) / (v[1] - v[0]) : (j === 10 ? 10 + (y - v[9]) / (v[9] - v[8]) : j + (y - v[j - 1]) / (v[j] - v[j - 1]));
+    p = Math.min(Math.max(p, 0), 10.999);
+    var Lr = Math.log(Math.min(Math.max(buyin, 15), 30000));
+    var attenduRake = Math.exp(R2_RAKE_ATTENDU[0] * Lr * Lr + R2_RAKE_ATTENDU[1] * Lr + R2_RAKE_ATTENDU[2]) * buyin;
+    var s2 = interp(R2_RAKE_X, R2_RAKE_Y, fee / attenduRake);
+    return { note: Math.min(Math.max(Math.floor(p + 2 * s2), 0), 10) / 2, median: Math.exp((v[4] + v[5]) / 2), min5: Math.exp(v[9]), attenduRake: attenduRake, s2: s2 };
+  }
+  function dessinCoeurs(note) {
+    var pleins = Math.floor(note), demi = note - pleins >= 0.5;
+    return '♥'.repeat(pleins) + (demi ? '½' : '') + '♡'.repeat(5 - pleins - (demi ? 1 : 0));
+  }
+  // MATCH(x, table, 1) d'Excel : plus grande borne ≤ x ; null si x < première borne
+  function bareme(table, x) {
+    var res = null;
+    for (var i = 0; i < table.length; i++) { if (table[i][0] <= x) res = table[i][1]; else break; }
+    return res;
+  }
+  function excelRound(x) { return x < 0 ? -Math.round(-x) : Math.round(x); }
+
+  function num(el) {
+    var v = el.value.trim().replace(/\s/g, '').replace(',', '.');
+    if (v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function fmt(n) { return Number.isInteger(n) ? String(n) : n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
+
+  function creerLigne(i) {
+    var tr = document.createElement('tr');
+    if (OBLIG.indexOf(i) >= 0) tr.className = 'oblig';
+    var l = { tr: tr, lvl: i };
+    var tdL = document.createElement('td'); tdL.className = 'lvl'; tdL.innerHTML = i + (OBLIG.indexOf(i) >= 0 ? ' <b>*</b>' : ''); tr.appendChild(tdL);
+    ['sb', 'bb', 'ante', 'duree'].forEach(function (k) {
+      var td = document.createElement('td'), inp = document.createElement('input');
+      inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.id = k + '-' + i;
+      if (k === 'duree') { inp.className = 'duree'; inp.setAttribute('aria-label', 'Durée du niveau ' + i); }
+      else inp.setAttribute('aria-label', k.toUpperCase() + ' du niveau ' + i);
+      td.appendChild(inp); tr.appendChild(td); l[k] = inp;
+    });
+    var tdO = document.createElement('td'); tdO.className = 'calc'; tr.appendChild(tdO); l.orbite = tdO;
+
+    l.sb.addEventListener('input', function () {
+      if (actif()) {
+        var sb = num(l.sb);
+        if (sb !== null) { l.bb.value = fmt(sb * 2); l.ante.value = l.bb.value; }
+        else { l.bb.value = ''; l.ante.value = ''; }
+      }
+      recalc();
+    });
+    l.bb.addEventListener('input', function () { if (actif()) { var bb = num(l.bb); l.ante.value = bb !== null ? fmt(bb) : ''; } recalc(); });
+    l.ante.addEventListener('input', recalc);
+    l.duree.addEventListener('input', recalc);
+    // Entrée : même colonne du niveau suivant
+    ['sb', 'bb', 'ante', 'duree'].forEach(function (k) {
+      l[k].addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && lignes[i]) { e.preventDefault(); lignes[i][k].focus(); lignes[i][k].select(); }
+      });
+    });
+    return l;
+  }
+  var corps1 = document.getElementById('corps1'), corps2 = document.getElementById('corps2');
+  for (var i = 1; i <= N; i++) { var l = creerLigne(i); lignes.push(l); (i <= 15 ? corps1 : corps2).appendChild(l.tr); }
+  var d1 = lignes[0].duree;
+  d1.classList.add('oblig-case'); d1.placeholder = 'min';
+  lignes[0].tr.querySelector('.lvl').innerHTML = '1 <b>*</b>';
+
+  var code = document.getElementById('code'), ss = document.getElementById('ss'), bi = document.getElementById('bi'), rake = document.getElementById('rake'), coeff = document.getElementById('coeff');
+  var sat = document.getElementById('sat');
+  [code, ss, bi, rake, coeff].forEach(function (el) { el.addEventListener('input', recalc); });
+  sat.addEventListener('change', function () { recalc(); sauver(); });
+  ss.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lignes[0].sb.focus(); } });
+
+  function durees() {
+    // durée explicite du niveau, sinon héritée de la dernière durée saisie au-dessus
+    var res = [], courante = null;
+    for (var i = 0; i < N; i++) {
+      var d = num(lignes[i].duree);
+      if (d !== null && d > 0) courante = d;
+      res.push(courante);
+    }
+    return res;
+  }
+
+  function recalc() {
+    var ok = actif();
+    var stack = ok ? num(ss) : null, base = num(d1);
+    var dur = durees();
+    var orb = [], cumul = [], cum = 0;
+    for (var i = 0; i < N; i++) {
+      var l = lignes[i];
+      var sb = num(l.sb), bb = num(l.bb), ante = num(l.ante);
+      var rempli = sb !== null && bb !== null && (sb + bb) > 0;
+      var o = rempli ? sb + bb + (ante || 0) : null;
+      orb.push(o);
+      l.orbite.textContent = ok && o !== null ? fmt(o) : '';
+      if (i > 0) {
+        var explicite = num(l.duree) !== null;
+        l.duree.classList.toggle('herite', !explicite);
+        l.duree.placeholder = explicite ? '' : (dur[i] !== null ? fmt(dur[i]) : '');
+      }
+      cum += dur[i] || 0;
+      cumul.push(cum);
+      l.tr.classList.remove('repere');
+      l.sb.classList.remove('manque');
+    }
+    ss.classList.toggle('manque', ok && (stack === null || stack <= 0));
+    d1.classList.toggle('manque', ok && (base === null || base <= 0));
+
+    var sptsEl = document.getElementById('spts'), sptsDet = document.getElementById('spts-detail');
+    var spts = null, msg = null, detail = '';
+
+    if (stack === null || stack <= 0 || base === null || base <= 0) {
+      msg = 'Saisissez le stack de départ et la durée du niveau 1.';
+    } else {
+      var manquants = OBLIG.filter(function (n) { return orb[n - 1] === null || orb[n - 1] <= 0; });
+      manquants.forEach(function (n) { lignes[n - 1].sb.classList.add('manque'); });
+      // niveau où l'orbite coûte le stack (ou deux niveaux consécutifs remplis qui l'encadrent)
+      var temps = null, k = null;
+      for (var j = 0; j < N && temps === null; j++) {
+        var o1 = orb[j], o2 = j + 1 < N ? orb[j + 1] : null;
+        if (o1 === null) continue;
+        if (o1 === stack) { temps = cumul[j]; k = j; }
+        else if (j === 0 && o1 > stack) { temps = cumul[0]; k = 0; }
+        else if (o1 < stack && o2 !== null && o2 > stack) { temps = cumul[j] + dur[j + 1] * (stack - o1) / (o2 - o1); k = j + 1; }
+      }
+      if (temps !== null) lignes[k].tr.classList.add('repere');
+      if (manquants.length) {
+        msg = 'Remplissez les niveaux obligatoires : ' + manquants.join(', ') + '.';
+      } else if (temps === null) {
+        msg = "Remplissez le niveau pour lequel l'orbite coûte le stack de départ.";
+      } else {
+        var o6 = orb[5], o10 = orb[9], o14 = orb[13], o18 = orb[17];
+        var facteur = o10 / o6 + o14 / o10 + o18 / o14;
+        spts = Math.floor(temps / facteur + 0.5);
+        detail = fmt(Math.round(temps)) + ' min jusqu’au stack (niveau ' + (k + 1) + ') ÷ facteur ' + facteur.toFixed(3);
+      }
+    }
+    if (spts !== null) { sptsEl.className = 'valeur'; sptsEl.textContent = spts; sptsDet.textContent = detail; }
+    else { sptsEl.className = 'valeur texte'; sptsEl.textContent = msg; sptsDet.textContent = ''; }
+
+    // Cœurs : formule actuelle (rating) et nouvelle formule (reservé2)
+    var cEl = document.getElementById('coeurs'), cDet = document.getElementById('coeurs-detail');
+    var c2El = document.getElementById('coeurs2'), c2Det = document.getElementById('coeurs2-detail');
+    var taux = num(coeff), buyin = num(bi), fee = num(rake);
+    if (taux === null || taux <= 0) taux = 1;
+    if (buyin !== null) buyin *= taux;
+    if (spts === null || !(spts > 0) || buyin === null || buyin <= 0) {
+      var manque = spts === null || !(spts > 0) ? 'Il faut un spts et un buy-in.' : 'Il manque le buy-in.';
+      [[cEl, cDet], [c2El, c2Det]].forEach(function (t) { t[0].className = 'valeur texte'; t[0].textContent = 'Pas assez d’information'; t[1].textContent = manque; });
+      return;
+    }
+    // rake vide = inconnu, traité comme élevé (moitié du buy-in), comme dans le pipeline
+    var inconnu = fee === null;
+    fee = inconnu ? buyin / 2 : fee * taux;
+    var enDollars = taux !== 1 ? 'BI ' + fmt(Math.round(buyin)) + ' $' + (inconnu ? '' : ', rake ' + fmt(Math.round(fee)) + ' $') + ' ; ' : '';
+    var sig = function (x) { return (x > 0 ? '+' : '') + fmt(Math.round(x * 100) / 100); };
+
+    var attendu = -64.05 + 19.73 * Math.log(buyin);
+    var ratioSpts = attendu > 0 ? spts / attendu : -1;
+    var noteSpts = bareme(BAREME_SPTS, ratioSpts);
+    var attenduRake = Math.exp(0.147) * Math.pow(buyin, 0.6712);
+    var noteRake = bareme(BAREME_RAKE, fee / attenduRake);
+    if (noteSpts === null || noteRake === null) {
+      cEl.className = 'valeur texte'; cEl.textContent = 'Hors barème';
+      cDet.textContent = attendu <= 0 ? 'Buy-in trop faible pour le barème (moins de 26 $).' : 'spts très inférieur à l’attendu (' + fmt(Math.round(attendu)) + ') pour ce buy-in.';
+    } else {
+      var note = Math.max(0, Math.min(5, excelRound(2 * (noteSpts + noteRake)) / 2));
+      cEl.className = 'valeur';
+      cEl.innerHTML = '<span class="coeurs" aria-hidden="true">' + dessinCoeurs(note) + '</span> ' + fmt(note);
+      cDet.textContent = enDollars + 'spts attendu ' + fmt(Math.round(attendu)) + ' → ' + fmt(noteSpts) + ' ; ' + (inconnu ? 'rake inconnu → ' : 'rake attendu ' + fmt(Math.round(attenduRake)) + ' $ → ') + sig(noteRake);
+    }
+
+    var n2 = note2(buyin, fee, spts, document.getElementById('sat').checked);
+    c2El.className = 'valeur';
+    c2El.innerHTML = '<span class="coeurs" aria-hidden="true">' + dessinCoeurs(n2.note) + '</span> ' + fmt(n2.note);
+    c2Det.textContent = enDollars + (document.getElementById('sat').checked ? 'satellite ; ' : '') + 'spts médian ' + fmt(Math.round(n2.median)) + ', 5 cœurs dès ' + fmt(Math.ceil(n2.min5)) + ' ; ' + (inconnu ? 'rake inconnu → ' : 'rake attendu ' + fmt(Math.round(n2.attenduRake)) + ' $ → ') + sig(n2.s2);
+  }
+
+  // Mémorisation locale des saisies (confort ; fonctionne sans)
+  var CLE = 'calculette-spts-v3';
+  function sauver() {
+    try {
+      var etat = { code: code.value, ss: ss.value, bi: bi.value, rake: rake.value, coeff: coeff.value, sat: sat.checked, niv: lignes.map(function (l) { return [l.sb.value, l.bb.value, l.ante.value, l.duree.value]; }) };
+      localStorage.setItem(CLE, JSON.stringify(etat));
+    } catch (e) { /* stockage indisponible */ }
+  }
+  function charger() {
+    try {
+      var etat = JSON.parse(localStorage.getItem(CLE) || 'null');
+      if (!etat) return;
+      code.value = etat.code || ''; ss.value = etat.ss || ''; bi.value = etat.bi || ''; rake.value = etat.rake || ''; coeff.value = etat.coeff || ''; sat.checked = !!etat.sat;
+      (etat.niv || []).forEach(function (v, i) { if (lignes[i]) { lignes[i].sb.value = v[0]; lignes[i].bb.value = v[1]; lignes[i].ante.value = v[2]; lignes[i].duree.value = v[3]; } });
+    } catch (e) { /* ignorer */ }
+  }
+  document.addEventListener('input', sauver);
+  document.getElementById('effacer').addEventListener('click', function () {
+    [ss, bi, rake, coeff].forEach(function (el) { el.value = ''; }); sat.checked = false;
+    lignes.forEach(function (l) { l.sb.value = ''; l.bb.value = ''; l.ante.value = ''; l.duree.value = ''; });
+    try { localStorage.removeItem(CLE); } catch (e) { /* ignorer */ }
+    recalc(); ss.focus();
+  });
+  charger();
+  recalc();
+})();
+</script>
+</body>
+</html>
